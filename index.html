@@ -1,0 +1,490 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover"/>
+<title>Gym Fee Manager</title>
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Gym Fees">
+<meta name="theme-color" content="#1a1a18">
+<link rel="manifest" href="manifest.json">
+<link rel="apple-touch-icon" href="icon-192.png">
+<style>
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+  :root {
+    --bg: #ffffff; --bg2: #f5f5f3; --bg3: #efefec;
+    --text: #1a1a18; --text2: #6b6b67; --text3: #a0a09b;
+    --border: rgba(0,0,0,0.12); --border2: rgba(0,0,0,0.22);
+    --success-bg: #eaf3de; --success-text: #3b6d11;
+    --danger-bg: #fcebeb;  --danger-text: #a32d2d;
+    --warning-bg: #faeeda; --warning-text: #854f0b;
+    --radius: 8px; --radius-lg: 12px;
+    --safe-top: env(safe-area-inset-top);
+    --safe-bottom: env(safe-area-inset-bottom);
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #1c1c1a; --bg2: #252523; --bg3: #2e2e2b;
+      --text: #f0f0ec; --text2: #9a9a94; --text3: #5a5a56;
+      --border: rgba(255,255,255,0.1); --border2: rgba(255,255,255,0.2);
+      --success-bg: #173404; --success-text: #97c459;
+      --danger-bg: #501313;  --danger-text: #f09595;
+      --warning-bg: #412402; --warning-text: #ef9f27;
+    }
+  }
+  html, body { height: 100%; }
+  body {
+    font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+    background: var(--bg3); color: var(--text);
+    padding-top: calc(var(--safe-top) + 0px);
+    padding-bottom: var(--safe-bottom);
+  }
+  .topbar {
+    background: var(--bg);
+    border-bottom: 0.5px solid var(--border);
+    padding: 14px 16px 12px;
+    display: flex; align-items: center; justify-content: space-between;
+    position: sticky; top: 0; z-index: 50;
+  }
+  .topbar h1 { font-size: 18px; font-weight: 700; }
+  .container { max-width: 700px; margin: 0 auto; padding: 16px; }
+  .stats { display: grid; grid-template-columns: repeat(2, 1fr); gap: 10px; margin-bottom: 16px; }
+  .stat { background: var(--bg); border-radius: var(--radius); padding: 12px 14px; border: 0.5px solid var(--border); }
+  .stat .label { font-size: 11px; color: var(--text2); margin-bottom: 4px; text-transform: uppercase; letter-spacing: 0.04em; }
+  .stat .value { font-size: 20px; font-weight: 700; }
+  .stat .value.green { color: var(--success-text); }
+  .stat .value.red   { color: var(--danger-text); }
+  .stat .value.amber { color: var(--warning-text); }
+  .card { background: var(--bg); border-radius: var(--radius-lg); border: 0.5px solid var(--border); overflow: hidden; margin-bottom: 16px; }
+  .tabs { display: flex; border-bottom: 0.5px solid var(--border); }
+  .tab { flex: 1; padding: 12px 8px; font-size: 14px; cursor: pointer; border: none; background: none; color: var(--text2); border-bottom: 2px solid transparent; margin-bottom: -0.5px; font-weight: 500; text-align: center; }
+  .tab.active { color: var(--text); border-bottom-color: var(--text); }
+  .section { display: none; padding: 14px; }
+  .section.active { display: block; }
+  .toolbar { display: flex; gap: 8px; margin-bottom: 12px; flex-wrap: wrap; }
+  .toolbar input, .toolbar select {
+    flex: 1; min-width: 120px; font-size: 14px; padding: 9px 10px;
+    border: 0.5px solid var(--border2); border-radius: var(--radius);
+    background: var(--bg2); color: var(--text); outline: none; -webkit-appearance: none;
+  }
+  .member-list { display: flex; flex-direction: column; gap: 10px; }
+  .member-card {
+    background: var(--bg2); border-radius: var(--radius); padding: 12px 14px;
+    border: 0.5px solid var(--border);
+  }
+  .member-card.overdue { border-left: 3px solid var(--danger-text); background: color-mix(in srgb, var(--danger-bg) 30%, var(--bg2)); }
+  .member-card.pending { border-left: 3px solid var(--warning-text); }
+  .mc-row1 { display: flex; align-items: center; justify-content: space-between; margin-bottom: 6px; }
+  .mc-name { font-weight: 700; font-size: 15px; }
+  .mc-row2 { display: flex; align-items: center; justify-content: space-between; margin-bottom: 8px; }
+  .mc-plan { font-size: 12px; color: var(--text2); }
+  .mc-dates { display: flex; gap: 16px; margin-bottom: 8px; }
+  .mc-date-item .label { font-size: 10px; color: var(--text3); text-transform: uppercase; letter-spacing: 0.04em; }
+  .mc-date-item .val { font-size: 13px; font-weight: 600; margin-top: 1px; }
+  .mc-actions { display: flex; gap: 8px; }
+  .badge { display: inline-block; padding: 3px 9px; border-radius: 100px; font-size: 11px; font-weight: 700; }
+  .badge.paid    { background: var(--success-bg); color: var(--success-text); }
+  .badge.due     { background: var(--danger-bg);  color: var(--danger-text); }
+  .badge.pending { background: var(--warning-bg); color: var(--warning-text); }
+  .days-tag { font-size: 11px; margin-top: 2px; }
+  .days-tag.green { color: var(--success-text); }
+  .days-tag.amber { color: var(--warning-text); }
+  .days-tag.red   { color: var(--danger-text); }
+  .pay-item { padding: 10px 0; border-bottom: 0.5px solid var(--border); }
+  .pay-item:last-child { border-bottom: none; }
+  .pay-row1 { display: flex; justify-content: space-between; align-items: center; margin-bottom: 3px; }
+  .pay-name { font-weight: 600; font-size: 14px; }
+  .pay-amt  { font-weight: 700; color: var(--success-text); font-size: 15px; }
+  .pay-row2 { display: flex; justify-content: space-between; font-size: 12px; color: var(--text2); }
+  .plan-item { display: flex; align-items: center; justify-content: space-between; padding: 12px 0; border-bottom: 0.5px solid var(--border); }
+  .plan-item:last-child { border-bottom: none; }
+  .plan-name { font-weight: 600; font-size: 14px; }
+  .plan-info { font-size: 12px; color: var(--text2); margin-top: 2px; }
+  .btn { padding: 9px 16px; border-radius: var(--radius); font-size: 14px; cursor: pointer; font-weight: 600; border: 0.5px solid var(--border2); background: var(--bg2); color: var(--text); -webkit-tap-highlight-color: transparent; }
+  .btn:active { opacity: 0.7; }
+  .btn-primary { background: var(--text); color: var(--bg); border-color: var(--text); }
+  .btn-sm { padding: 6px 12px; font-size: 13px; }
+  .btn-danger { background: var(--danger-bg); color: var(--danger-text); border-color: transparent; }
+  .fab {
+    position: fixed; bottom: calc(24px + var(--safe-bottom)); right: 20px;
+    width: 54px; height: 54px; border-radius: 50%;
+    background: var(--text); color: var(--bg);
+    font-size: 26px; font-weight: 300; border: none; cursor: pointer;
+    display: flex; align-items: center; justify-content: center;
+    box-shadow: 0 4px 16px rgba(0,0,0,0.25); z-index: 40;
+    -webkit-tap-highlight-color: transparent;
+  }
+  .fab:active { transform: scale(0.93); }
+  .modal-bg { display: none; position: fixed; inset: 0; background: rgba(0,0,0,0.5); z-index: 200; align-items: flex-end; justify-content: center; }
+  .modal-bg.open { display: flex; }
+  .modal {
+    background: var(--bg); border-radius: 20px 20px 0 0;
+    padding: 20px 20px calc(20px + var(--safe-bottom));
+    width: 100%; max-height: 92vh; overflow-y: auto;
+  }
+  .modal-handle { width: 36px; height: 4px; background: var(--border2); border-radius: 2px; margin: 0 auto 16px; }
+  .modal h2 { font-size: 17px; font-weight: 700; margin-bottom: 16px; }
+  .field { margin-bottom: 14px; }
+  .field label { display: block; font-size: 12px; color: var(--text2); margin-bottom: 5px; font-weight: 600; text-transform: uppercase; letter-spacing: 0.04em; }
+  .field input, .field select {
+    width: 100%; padding: 11px 12px; border: 0.5px solid var(--border2);
+    border-radius: var(--radius); background: var(--bg2); color: var(--text);
+    font-size: 16px; outline: none; -webkit-appearance: none;
+  }
+  .field .hint { font-size: 12px; color: var(--text3); margin-top: 5px; }
+  .modal-actions { display: flex; gap: 10px; margin-top: 16px; }
+  .modal-actions .btn { flex: 1; padding: 12px; font-size: 15px; text-align: center; }
+  .empty { text-align: center; padding: 3rem 1rem; color: var(--text3); font-size: 14px; }
+  .section-header { display: flex; align-items: center; justify-content: space-between; margin-bottom: 12px; }
+  .section-header span { font-size: 13px; color: var(--text2); }
+</style>
+</head>
+<body>
+
+<div class="topbar">
+  <h1>🏋️ Gym Fees</h1>
+  <button class="btn btn-sm" onclick="exportCSV()">⬇ Export</button>
+</div>
+
+<div class="container">
+  <div class="stats">
+    <div class="stat"><div class="label">Members</div><div class="value" id="statTotal">0</div></div>
+    <div class="stat"><div class="label">This month</div><div class="value green" id="statCollected">₹0</div></div>
+    <div class="stat"><div class="label">Overdue</div><div class="value red" id="statDue">0</div></div>
+    <div class="stat"><div class="label">Expiring soon</div><div class="value amber" id="statExpiring">0</div></div>
+  </div>
+
+  <div class="card">
+    <div class="tabs">
+      <button class="tab active" data-tab="members">Members</button>
+      <button class="tab" data-tab="payments">Payments</button>
+      <button class="tab" data-tab="plans">Plans</button>
+    </div>
+
+    <div id="members" class="section active">
+      <div class="toolbar">
+        <input type="search" id="memberSearch" placeholder="Search name / phone…" oninput="renderMembers()" />
+        <select id="filterStatus" onchange="renderMembers()">
+          <option value="">All</option>
+          <option value="paid">Active</option>
+          <option value="due">Overdue</option>
+          <option value="pending">Expiring</option>
+        </select>
+      </div>
+      <div class="member-list" id="memberList"></div>
+      <div class="empty" id="membersEmpty" style="display:none">No members yet. Tap + to add!</div>
+    </div>
+
+    <div id="payments" class="section">
+      <div class="toolbar">
+        <input type="search" id="paySearch" placeholder="Search member…" oninput="renderPayments()" />
+        <select id="filterMonth" onchange="renderPayments()"><option value="">All time</option></select>
+      </div>
+      <div id="paymentList"></div>
+      <div class="empty" id="paymentsEmpty" style="display:none">No payments yet.</div>
+    </div>
+
+    <div id="plans" class="section">
+      <div class="section-header">
+        <span>Membership plans</span>
+        <button class="btn btn-sm btn-primary" onclick="openAddPlan()">+ Add</button>
+      </div>
+      <div id="planList"></div>
+      <div class="empty" id="plansEmpty" style="display:none">No plans yet.</div>
+    </div>
+  </div>
+</div>
+
+<button class="fab" id="fabBtn">+</button>
+
+<!-- Member modal -->
+<div class="modal-bg" id="memberModal">
+  <div class="modal">
+    <div class="modal-handle"></div>
+    <h2 id="memberModalTitle">Add member</h2>
+    <div class="field"><label>Full name</label><input type="text" id="mName" placeholder="e.g. Rahul Sharma" autocomplete="name"/></div>
+    <div class="field"><label>Phone</label><input type="tel" id="mPhone" placeholder="e.g. 9876543210" /></div>
+    <div class="field"><label>Plan</label><select id="mPlan"></select></div>
+    <div class="field">
+      <label>Fee paid on</label>
+      <input type="date" id="mJoin" />
+      <div class="hint">Due date = this date + plan duration</div>
+    </div>
+    <div class="field"><label>Notes</label><input type="text" id="mNotes" placeholder="Optional" /></div>
+    <div class="modal-actions">
+      <button class="btn" onclick="closeModal('memberModal')">Cancel</button>
+      <button class="btn btn-primary" onclick="saveMember()">Save</button>
+    </div>
+  </div>
+</div>
+
+<!-- Pay modal -->
+<div class="modal-bg" id="payModal">
+  <div class="modal">
+    <div class="modal-handle"></div>
+    <h2>Record payment</h2>
+    <div class="field"><label>Member</label><select id="pMember"></select></div>
+    <div class="field"><label>Plan</label><select id="pPlan" onchange="onPayPlanChange()"></select></div>
+    <div class="field"><label>Amount (₹)</label><input type="number" id="pAmount" inputmode="numeric" /></div>
+    <div class="field">
+      <label>Fee paid on</label>
+      <input type="date" id="pDate" oninput="updatePayDueHint()" />
+      <div class="hint" id="pDueHint">Due date: —</div>
+    </div>
+    <div class="field"><label>Method</label>
+      <select id="pMethod"><option>Cash</option><option>UPI</option><option>Card</option><option>Bank transfer</option></select>
+    </div>
+    <div class="field"><label>Note</label><input type="text" id="pNote" placeholder="Optional" /></div>
+    <div class="modal-actions">
+      <button class="btn" onclick="closeModal('payModal')">Cancel</button>
+      <button class="btn btn-primary" onclick="savePayment()">Save</button>
+    </div>
+  </div>
+</div>
+
+<!-- Plan modal -->
+<div class="modal-bg" id="planModal">
+  <div class="modal">
+    <div class="modal-handle"></div>
+    <h2>Add plan</h2>
+    <div class="field"><label>Plan name</label><input type="text" id="plName" placeholder="e.g. Monthly" /></div>
+    <div class="field"><label>Duration (months)</label><input type="number" id="plDuration" min="1" inputmode="numeric" placeholder="e.g. 1" /></div>
+    <div class="field"><label>Price (₹)</label><input type="number" id="plPrice" inputmode="numeric" placeholder="e.g. 2500" /></div>
+    <div class="modal-actions">
+      <button class="btn" onclick="closeModal('planModal')">Cancel</button>
+      <button class="btn btn-primary" onclick="savePlan()">Save</button>
+    </div>
+  </div>
+</div>
+
+<script>
+const DEFAULT_PLANS = [
+  {id:'plan1', name:'1 month',  duration:1,  price:2500},
+  {id:'plan2', name:'2 months', duration:2,  price:4000},
+  {id:'plan3', name:'4 months', duration:4,  price:7000},
+  {id:'plan4', name:'6 months', duration:6,  price:9000},
+];
+let plans    = JSON.parse(localStorage.getItem('gym_plans')    || 'null') || DEFAULT_PLANS;
+let members  = JSON.parse(localStorage.getItem('gym_members')  || '[]');
+let payments = JSON.parse(localStorage.getItem('gym_payments') || '[]');
+
+function save() {
+  localStorage.setItem('gym_plans',    JSON.stringify(plans));
+  localStorage.setItem('gym_members',  JSON.stringify(members));
+  localStorage.setItem('gym_payments', JSON.stringify(payments));
+}
+function uid() { return Date.now().toString(36) + Math.random().toString(36).slice(2,6); }
+function addMonths(dateStr, n) { const d = new Date(dateStr); d.setMonth(d.getMonth()+n); return d.toISOString().slice(0,10); }
+function getPlan(id) { return plans.find(p=>p.id===id); }
+function calcDueDate(payDate, planId) { const p=getPlan(planId); return (p&&payDate) ? addMonths(payDate,p.duration) : null; }
+function memberDueDate(m) { return calcDueDate(m.joinDate, m.planId); }
+function memberStatus(m) {
+  const due=memberDueDate(m); if(!due) return 'due';
+  const today=new Date(); today.setHours(0,0,0,0);
+  const diff=Math.ceil((new Date(due)-today)/86400000);
+  return diff<0?'due':diff<=7?'pending':'paid';
+}
+function daysLeftLabel(m) {
+  const due=memberDueDate(m); if(!due) return {text:'—',cls:''};
+  const today=new Date(); today.setHours(0,0,0,0);
+  const diff=Math.ceil((new Date(due)-today)/86400000);
+  if(diff<0)  return {text:Math.abs(diff)+' days overdue',cls:'red'};
+  if(diff===0) return {text:'Due today',cls:'amber'};
+  if(diff<=7)  return {text:diff+' days left',cls:'amber'};
+  return {text:diff+' days left',cls:'green'};
+}
+function fmt(d) { if(!d) return '—'; const [y,mo,day]=d.split('-'); return `${day}/${mo}/${y}`; }
+function fmtAmt(n) { return '₹'+Number(n).toLocaleString('en-IN'); }
+function closeModal(id) { document.getElementById(id).classList.remove('open'); }
+
+function renderStats() {
+  const today=new Date(), mo=today.getMonth(), yr=today.getFullYear();
+  const collected=payments.filter(p=>{const d=new Date(p.date);return d.getMonth()===mo&&d.getFullYear()===yr;}).reduce((s,p)=>s+Number(p.amount),0);
+  document.getElementById('statTotal').textContent=members.length;
+  document.getElementById('statCollected').textContent=fmtAmt(collected);
+  document.getElementById('statDue').textContent=members.filter(m=>memberStatus(m)==='due').length;
+  document.getElementById('statExpiring').textContent=members.filter(m=>memberStatus(m)==='pending').length;
+}
+
+function renderMembers() {
+  const q=document.getElementById('memberSearch').value.toLowerCase();
+  const sf=document.getElementById('filterStatus').value;
+  const list=members.filter(m=>(m.name.toLowerCase().includes(q)||(m.phone||'').includes(q))&&(!sf||memberStatus(m)===sf));
+  document.getElementById('membersEmpty').style.display=list.length?'none':'block';
+  const lbl={paid:'Active',due:'Overdue',pending:'Expiring soon'};
+  document.getElementById('memberList').innerHTML=list.map(m=>{
+    const plan=getPlan(m.planId),st=memberStatus(m),due=memberDueDate(m),dl=daysLeftLabel(m);
+    return `<div class="member-card ${st==='due'?'overdue':st==='pending'?'pending':''}">
+      <div class="mc-row1">
+        <span class="mc-name">${m.name}</span>
+        <span class="badge ${st}">${lbl[st]}</span>
+      </div>
+      <div class="mc-row2">
+        <span class="mc-plan">${plan?plan.name:'—'} &nbsp;·&nbsp; ${m.phone||'No phone'}</span>
+      </div>
+      <div class="mc-dates">
+        <div class="mc-date-item">
+          <div class="label">Paid on</div>
+          <div class="val">${fmt(m.joinDate)}</div>
+        </div>
+        <div class="mc-date-item">
+          <div class="label">Due date</div>
+          <div class="val">${fmt(due)}</div>
+          <div class="days-tag ${dl.cls}">${dl.text}</div>
+        </div>
+      </div>
+      <div class="mc-actions">
+        <button class="btn btn-sm btn-primary" onclick="openPayFor('${m.id}')">Renew</button>
+        <button class="btn btn-sm btn-danger" onclick="removeMember('${m.id}')">Remove</button>
+      </div>
+    </div>`;
+  }).join('');
+}
+
+function renderPayments() {
+  const q=document.getElementById('paySearch').value.toLowerCase();
+  const mf=document.getElementById('filterMonth').value;
+  const list=payments.filter(p=>{
+    const m=members.find(x=>x.id===p.memberId);
+    return (m?m.name.toLowerCase().includes(q):false)&&(!mf||p.date.slice(0,7)===mf);
+  }).sort((a,b)=>b.date.localeCompare(a.date));
+  document.getElementById('paymentsEmpty').style.display=list.length?'none':'block';
+  document.getElementById('paymentList').innerHTML=list.map(p=>{
+    const m=members.find(x=>x.id===p.memberId),plan=getPlan(p.planId),due=calcDueDate(p.date,p.planId);
+    return `<div class="pay-item">
+      <div class="pay-row1">
+        <span class="pay-name">${m?m.name:'—'}</span>
+        <span class="pay-amt">${fmtAmt(p.amount)}</span>
+      </div>
+      <div class="pay-row2">
+        <span>${plan?plan.name:'—'} · ${p.method||'—'}</span>
+        <span>Paid ${fmt(p.date)} → Due ${fmt(due)}</span>
+      </div>
+      ${p.note?`<div style="font-size:12px;color:var(--text3);margin-top:3px">${p.note}</div>`:''}
+    </div>`;
+  }).join('');
+  const months=[...new Set(payments.map(p=>p.date.slice(0,7)))].sort().reverse();
+  const sel=document.getElementById('filterMonth'),cur=sel.value;
+  sel.innerHTML='<option value="">All time</option>'+months.map(mo=>{
+    const [y,m]=mo.split('-');
+    return `<option value="${mo}"${cur===mo?' selected':''}>${new Date(y,m-1).toLocaleString('en-IN',{month:'long',year:'numeric'})}</option>`;
+  }).join('');
+}
+
+function renderPlans() {
+  document.getElementById('plansEmpty').style.display=plans.length?'none':'block';
+  document.getElementById('planList').innerHTML=plans.map(p=>`
+    <div class="plan-item">
+      <div>
+        <div class="plan-name">${p.name}</div>
+        <div class="plan-info">${fmtAmt(p.price)} · ${p.duration} month${p.duration>1?'s':''}</div>
+      </div>
+      <button class="btn btn-sm btn-danger" onclick="removePlan('${p.id}')">Delete</button>
+    </div>`).join('');
+}
+
+function fillPlanSelect(selId) {
+  document.getElementById(selId).innerHTML=plans.map(p=>`<option value="${p.id}">${p.name} — ${fmtAmt(p.price)}</option>`).join('');
+}
+
+function renderAll() { renderStats(); renderMembers(); renderPayments(); renderPlans(); }
+
+let editMemberId=null;
+document.getElementById('fabBtn').onclick=()=>{
+  const activeTab=document.querySelector('.tab.active').dataset.tab;
+  if(activeTab==='plans') openAddPlan();
+  else openAddMember();
+};
+
+function openAddMember() {
+  editMemberId=null;
+  document.getElementById('memberModalTitle').textContent='Add member';
+  ['mName','mPhone','mNotes'].forEach(id=>document.getElementById(id).value='');
+  document.getElementById('mJoin').value=new Date().toISOString().slice(0,10);
+  fillPlanSelect('mPlan');
+  document.getElementById('memberModal').classList.add('open');
+}
+function saveMember() {
+  const name=document.getElementById('mName').value.trim();
+  if(!name){alert('Name is required');return;}
+  const planId=document.getElementById('mPlan').value;
+  const joinDate=document.getElementById('mJoin').value;
+  const obj={id:editMemberId||uid(),name,phone:document.getElementById('mPhone').value.trim(),planId,joinDate,notes:document.getElementById('mNotes').value.trim()};
+  if(editMemberId){members=members.map(m=>m.id===editMemberId?obj:m);}
+  else{
+    members.push(obj);
+    const plan=getPlan(planId);
+    if(plan) payments.push({id:uid(),memberId:obj.id,planId,amount:plan.price,date:joinDate,method:'Cash',note:'Initial payment'});
+  }
+  save();closeModal('memberModal');renderAll();
+}
+
+function openPayFor(memberId) {
+  document.getElementById('pMember').innerHTML=members.map(m=>`<option value="${m.id}"${m.id===memberId?' selected':''}>${m.name}</option>`).join('');
+  fillPlanSelect('pPlan');
+  const m=members.find(x=>x.id===memberId);
+  if(m) document.getElementById('pPlan').value=m.planId;
+  onPayPlanChange();
+  document.getElementById('pDate').value=new Date().toISOString().slice(0,10);
+  document.getElementById('pNote').value='';
+  updatePayDueHint();
+  document.getElementById('payModal').classList.add('open');
+}
+function onPayPlanChange() {
+  const plan=getPlan(document.getElementById('pPlan').value);
+  if(plan) document.getElementById('pAmount').value=plan.price;
+  updatePayDueHint();
+}
+function updatePayDueHint() {
+  const due=calcDueDate(document.getElementById('pDate').value,document.getElementById('pPlan').value);
+  document.getElementById('pDueHint').textContent=due?'Due date: '+fmt(due):'Due date: —';
+}
+function savePayment() {
+  const amount=Number(document.getElementById('pAmount').value);
+  if(!amount){alert('Amount is required');return;}
+  const memberId=document.getElementById('pMember').value,planId=document.getElementById('pPlan').value,date=document.getElementById('pDate').value;
+  payments.push({id:uid(),memberId,planId,amount,date,method:document.getElementById('pMethod').value,note:document.getElementById('pNote').value.trim()});
+  const m=members.find(x=>x.id===memberId);
+  if(m){m.joinDate=date;m.planId=planId;}
+  save();closeModal('payModal');renderAll();
+}
+
+function openAddPlan() {
+  ['plName','plDuration','plPrice'].forEach(id=>document.getElementById(id).value='');
+  document.getElementById('planModal').classList.add('open');
+}
+function savePlan() {
+  const name=document.getElementById('plName').value.trim(),duration=Number(document.getElementById('plDuration').value),price=Number(document.getElementById('plPrice').value);
+  if(!name||!duration||!price){alert('All fields required');return;}
+  plans.push({id:uid(),name,duration,price});
+  save();closeModal('planModal');renderAll();
+}
+function removeMember(id) { if(!confirm('Remove this member?'))return; members=members.filter(m=>m.id!==id); save();renderAll(); }
+function removePlan(id) { if(members.some(m=>m.planId===id)){alert('Plan is in use.');return;} plans=plans.filter(p=>p.id!==id); save();renderAll(); }
+
+document.querySelectorAll('.tab').forEach(t=>{
+  t.onclick=()=>{
+    document.querySelectorAll('.tab,.section').forEach(x=>x.classList.remove('active'));
+    t.classList.add('active'); document.getElementById(t.dataset.tab).classList.add('active');
+  };
+});
+
+function exportCSV() {
+  const rows=[['Name','Phone','Plan','Fee Paid On','Due Date','Status','Notes']];
+  members.forEach(m=>{
+    const plan=getPlan(m.planId);
+    rows.push([m.name,m.phone||'',plan?plan.name:'',m.joinDate,memberDueDate(m)||'',memberStatus(m),m.notes||'']);
+  });
+  const csv=rows.map(r=>r.map(c=>`"${String(c).replace(/"/g,'""')}"`).join(',')).join('\n');
+  const a=document.createElement('a');
+  a.href='data:text/csv;charset=utf-8,'+encodeURIComponent(csv);
+  a.download='gym_members_'+new Date().toISOString().slice(0,10)+'.csv';
+  a.click();
+}
+
+if('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js');
+renderAll();
+</script>
+</body>
+</html>
